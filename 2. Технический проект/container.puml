@@ -30,12 +30,14 @@ System_Boundary(hotelSystem, "Веб-приложение для системы 
   Container(clientPartnersPanel, "Панель партеров", "Chrome 80+, IE 11+/Edge, Safari 12+; Next.js", "Управление акциями и предложениями.")
     Partners --> clientPartnersPanel : "Управление акциями и предложениями."
 
-  Container(backendComponent, "Backend", "NestJS", "Модульный монолит. Реализует бизнес-логику бронирования номеров, управление пользователями, бронированиями и платежами")
-    clientWebApp --> backendComponent : "API-вызовы\n[HTTPS, REST]"
-    clientAdminPanel --> backendComponent : "API-вызовы\n[HTTPS, REST]"
-    clientHotelPanel --> backendComponent : "API-вызовы\n[HTTPS, REST]"
-    clientPartnersPanel --> backendComponent : "API-вызовы\n[HTTPS, REST]"
+  Container(apiGateway, "API Gateway", "Ingress Controller | Nginx", "Маршрутизация запросов к сервисам.")
+    clientWebApp --> apiGateway : "API-вызовы\n[HTTPS, REST]"
+    clientAdminPanel --> apiGateway : "API-вызовы\n[HTTPS, REST]"
+    clientHotelPanel --> apiGateway : "API-вызовы\n[HTTPS, REST]"
+    clientPartnersPanel --> apiGateway : "API-вызовы\n[HTTPS, REST]"
 
+  Container(backendComponent, "Backend", "NestJS", "Модульный монолит. Реализует бизнес-логику бронирования номеров, управление пользователями, бронированиями и платежами")
+    apiGateway --> backendComponent : "API-вызовы\n[HTTPS, REST]"
   ContainerQueue(eventBus, "Шина событий", "RabbitMQ", "Очереди уведомлений и др.")
     backendComponent --> eventBus : "\n[JSON, AMQP]"
   ContainerDb(storagePhotos, "Файловое хранилище", "MinIO, S3", "Фотографии номеров, отелей и отзывов.")

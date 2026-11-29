@@ -5,28 +5,37 @@
 title "Диаграмма компонентов - backend"
 
 Container_Boundary(backendBoundary, "Backend - NestJS модульный монолит") {
-  Component(authModule, "Auth module", "NestJS", "Регистрация, авторизация, OAuth, подтверждение аккаунта, восстановление пароля")
-  Component(userModule, "User module", "NestJS", "Профиль пользователя, личные данные")
-  Component(hotelModule, "Hotel module", "NestJS", "Отели, описание, адрес, звёзды, координаты")
-  Component(roomModule, "Room module", "NestJS", "Номера, вместимость, удобства, фотографии")
-  Component(reviewModule, "Review module", "NestJS", "Отзывы, оценки, ответы отелей")
-  Component(reservationModule, "Reservation module", "NestJS", "Создание, изменение, отмена и просмотр бронирований")
-  Component(paymentModule, "Payment module", "NestJS", "Оплата, возвраты, статусы платежей")
-  Component(chatModule, "Chat module", "NestJS", "Общение пользователя с поддержкой")
-  Component(notificationModule, "Notification module", "NestJS", "Email, SMS, уведомления о бронированиях и заездах")
-  Component(integrationModule, "Integration module", "NestJS", "Интеграция с PMS, CRM и внешними партнёрами")
-  Component(catalogModule, "Catalog module", "NestJS", "Каталог отелей и номеров, фильтрация, пагинация")
-  Component(searchModule, "Search module", "NestJS", "Поиск отелей по ключевым словам, параметрам и датам")
-  Component(recommendationModule, "Recommendation module", "NestJS", "AI-рекомендации и персонализированный поиск")
-  Component(rateModule, "Rate module", "NestJS", "Тарифы, цены, условия проживания")
-  Component(mediaModule, "Media module", "NestJS", "Загрузка, хранение и удаление фотографий и видео")
-  Component(supportModule, "Support module", "NestJS", "Обращения, жалобы, обращения по бронированиям")
-  Component(serviceRequestModule, "Service request module", "NestJS", "Заказ еды, трансфера, клининга и дополнительных услуг")
-  Component(analyticsModule, "Analytics module", "NestJS", "Аналитика отелей, партнёров и использования системы")
-  Component(moderationModule, "Moderation module", "NestJS", "Модерация отзывов, фотографий и ответов")
-  Component(availabilityModule, "Availability module", "NestJS", "Аналитика отелей, партнёров и использования системы")
-  Component(favoriteModule, "Favorite module", "NestJS", "Хранение отелей и номеров понравившийся пользователям")
+  Component(authModule, "AuthModule", "NestJS", "Регистрация, авторизация, OAuth, подтверждение аккаунта, восстановление пароля")
+  Component(userModule, "UserModule", "NestJS", "Профиль пользователя, личные данные")
+  Component(hotelModule, "HotelModule", "NestJS", "Отели, описание, адрес, звёзды, координаты")
+  Component(roomModule, "RoomModule", "NestJS", "Номера, вместимость, удобства, фотографии")
+  Component(reviewModule, "ReviewModule", "NestJS", "Отзывы, оценки, ответы отелей")
+  Component(reservationModule, "ReservationModule", "NestJS", "Создание, изменение, отмена и просмотр бронирований")
+  Component(paymentModule, "PaymentModule", "NestJS", "Оплата, возвраты, статусы платежей")
+  Component(chatModule, "ChatModule", "NestJS", "Общение пользователя с поддержкой")
+  Component(notificationModule, "NotificationModule", "NestJS", "Email, SMS, уведомления о бронированиях и заездах")
+  Component(integrationModule, "IntegrationModule", "NestJS", "Интеграция с PMS, CRM и внешними партнёрами")
+  Component(catalogModule, "CatalogModule", "NestJS", "Каталог отелей и номеров, фильтрация, пагинация")
+  Component(searchModule, "SearchModule", "NestJS", "Поиск отелей по ключевым словам, параметрам и датам")
+  Component(recommendationModule, "RecommendationModule", "NestJS", "AI-рекомендации и персонализированный поиск")
+  Component(rateModule, "RateModule", "NestJS", "Тарифы, цены, условия проживания")
+  Component(mediaModule, "MediaModule", "NestJS", "Загрузка, хранение и удаление фотографий и видео")
+  Component(supportModule, "SupportModule", "NestJS", "Обращения, жалобы, обращения по бронированиям")
+  Component(serviceRequestModule, "Service requestModule", "NestJS", "Заказ еды, трансфера, клининга и дополнительных услуг")
+  Component(analyticsModule, "AnalyticsModule", "NestJS", "Аналитика отелей, партнёров и использования системы")
+  Component(moderationModule, "ModerationModule", "NestJS", "Модерация отзывов, фотографий и ответов")
+  Component(availabilityModule, "AvailabilityModule", "NestJS", "Аналитика отелей, партнёров и использования системы")
+  Component(favoriteModule, "FavoriteModule", "NestJS", "Хранение отелей и номеров понравившийся пользователям")
+  Component(BackupModule, "BackupModule", "NestJS", "Работа с backup")
 }
+
+System_Ext(hotel_provider, "Внешняя система отелей", "Система, хранящая определенные данные отеля и номеров", "PMS, CRM")
+System_Ext(message_provider, "Сервис сообщений для email", "Оповещение полльзователей через email", "Resend")
+System_Ext(pay_provider, "Сервис электронных платежей", "Оплата бронирования", "ЮKassa")
+System_Ext(backup_storage, "Backup Storage", "Резервное хранилище для ранения данных и медиа", "Резервное хранилище")
+System_Ext(ai_recomendation_provider, "AI рекоменации для поиска", "Поиск отелей и номеров по AI рекомендациям")
+System_Ext(sms_serivce, "Сервис сообщений для смс", "Поиск отелей и номеров по AI рекомендациям")
+System_Ext(auth_provider, "OAuth Provider (Yandex, Гос. услуги)", "Аутентификация пользователей", "OAuth 2.0")
 
 Rel(userModule, supportModule, "Связь с тех. поддержкой")
 Rel(userModule, notificationModule, "Работа с оповещениями")
@@ -62,5 +71,20 @@ Rel(reviewModule, mediaModule, "Получение медиафайлов")
 Rel(favoriteModule, userModule, "Связывает избранное с пользователем")
 Rel(favoriteModule, roomModule, "Получает данные номера")
 Rel(favoriteModule, hotelModule, "Получает данные отеля")
+
+Rel(integrationModule, hotelModule, "Работа с CRM, PMS, интергация с отелями")
+
+Rel(notificationModule, message_provider, "Работа с оповещениями, email")
+Rel(notificationModule, sms_serivce, "Работа с оповещениями, смс")
+
+Rel(recommendationModule, ai_recomendation_provider, "Работа с рекомендациями через AI")
+
+Rel(integrationModule, hotel_provider, "Работа с CRM, PMS, интергация с отелями")
+
+Rel(authModule, auth_provider, "Работа с OAuth 2.0 авторизацией")
+
+Rel(paymentModule, pay_provider, "Оплата через стороние платежные сервисы")
+
+Rel(BackupModule, backup_storage, "Работа с backup хранилищем")
 
 @enduml
