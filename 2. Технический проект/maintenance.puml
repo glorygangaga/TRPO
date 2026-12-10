@@ -1,10 +1,272 @@
-@startuml C4 Maintenance - Hotel Booking Platform
+
+@startuml C4DeploymentMaintenance
 
 !include <C4/C4_Deployment>
 
-title "C4 Maintenance - Hotel Booking Platform"
+title Система бронирования отелей — C4 Deployment & Maintenance
 
 LAYOUT_LEFT_RIGHT()
 LAYOUT_WITH_LEGEND()
+
+Person(guest, "Гость", "Ищет отели, просматривает номера и оформляет бронирования.")
+Person(registered_user, "Зарегистрированный пользователь", "Управляет профилем, бронированиями, отзывами и избранным.")
+Person(hotel_staff, "Сотрудник отеля", "Управляет информацией об отеле, номерами, тарифами и бронированиями.")
+Person(partner, "Партнёр / агентство", "Работает с партнёрскими предложениями и данными о бронированиях.")
+Person(admin, "Администратор платформы", "Управляет пользователями, отелями, модерацией и настройками.")
+
+Person(developer, "Разработчик", "Разрабатывает функциональность, выполняет локальное тестирование, создаёт Pull Request и отправляет изменения в Git.")
+Person(qa, "QA-инженер", "Проверяет новую версию на Staging: функциональные, интеграционные и регрессионные тесты.")
+Person(release_manager, "Технический руководитель", "Проверяет результаты тестирования и разрешает Production-релиз или откат.")
+Person(devops, "DevOps-инженер", "Поддерживает CI/CD, Kubernetes, конфигурацию окружений, развёртывание и откат версий.")
+Person(sysadmin, "Системный администратор", "Контролирует инфраструктуру, состояние узлов, резервное копирование и инциденты.")
+
+System_Ext(git_repo, "Git Repository", "GitHub / GitLab. Хранение исходного кода, веток и Pull Request.")
+System_Ext(cicd, "CI/CD Platform", "GitHub Actions / GitLab CI. Сборка, тестирование и автоматизированное развёртывание.")
+System_Ext(container_registry, "Container Registry", "Хранение версионированных Docker / OCI-образов приложений.")
+
+System_Ext(pms_crm, "PMS / CRM отеля", "Внешние системы управления отелями, номерами, тарифами, услугами и доступностью.")
+System_Ext(payment_provider, "Платёжный провайдер", "ЮKassa. Production API и Sandbox API для тестирования платежей.")
+System_Ext(email_provider, "Email-провайдер", "Resend. Отправка транзакционных писем пользователям.")
+System_Ext(sms_provider, "SMS-провайдер", "Внешний сервис отправки SMS-уведомлений.")
+System_Ext(oauth_provider, "OAuth Provider", "Yandex ID / Госуслуги. Авторизация пользователей через OAuth 2.0 / OIDC.")
+System_Ext(map_provider, "Картографический сервис", "Yandex Maps / Google Maps. Отображение расположения отелей.")
+System_Ext(ai_service, "AI Recommendation Service", "Внешний сервис формирования рекомендаций по отелям и номерам.")
+System_Ext(backup_storage, "Backup Storage", "Внешнее S3-совместимое хранилище резервных копий.")
+System_Ext(alert_channel, "Канал технических уведомлений", "Telegram / Email. Получение уведомлений об ошибках и инцидентах.")
+
+Deployment_Node(cloud, "Облачная инфраструктура / VPC", "Cloud Provider", "Изолированная инфраструктура приложения. Production и Staging используют раздельные ресурсы, базы данных, секреты и учётные данные.") {
+
+  Deployment_Node(edge, "Public Edge", "Load Balancing", "Публичные точки входа для Production и Staging.") {
+    Container(prod_lb, "Production Load Balancer", "HTTPS Load Balancer", "Принимает пользовательский трафик и направляет его в Production Ingress.")
+    Container(stage_lb, "Staging Load Balancer", "HTTPS Load Balancer", "Принимает тестовый трафик и направляет его в Staging Ingress.")
+  }
+
+  Deployment_Node(prod_cluster, "Production Kubernetes Cluster", "Managed Kubernetes", "Основное рабочее окружение. Реплики критичных приложений распределяются между Worker Nodes. Используется Rolling Update.") {
+    Deployment_Node(prod_ingress_ns, "Namespace: ingress", "Kubernetes Namespace") {
+      Container(prod_ingress, "NGINX Ingress Controller", "NGINX Ingress — 2 replicas", "TLS termination и маршрутизация входящего трафика к Frontend и Backend.")
+    }
+
+    Deployment_Node(prod_app_ns, "Namespace: application", "Kubernetes Namespace", "Реплики приложений распределяются по Worker Nodes с использованием anti-affinity / topology spread. Для приложений настроены readiness и liveness probes.") {
+      Container(prod_web, "Web App", "Next.js — 3 replicas", "Публичный интерфейс поиска отелей, просмотра номеров и оформления бронирований.")
+      Container(prod_admin, "Admin Panel", "Next.js — 2 replicas", "Панель администратора платформы.")
+      Container(prod_hotel, "Hotel Panel", "Next.js — 3 replicas", "Панель отеля для управления номерами, услугами, тарифами и бронированиями.")
+      Container(prod_partner, "Partner Panel", "Next.js — 3 replicas", "Панель партнёров и агентств.")
+      Container(prod_backend, "Backend API", "NestJS — модульный монолит — 4 replicas, Rolling Update", "Единое Backend-приложение. Внутренние модули: Auth, User, Hotel, Room, Review, Reservation, Payment, Chat, Notification, Integration, Catalog, Search, Recommendation, Rate, Media, Support, ServiceRequest, Analytics, Moderation и Availability.")
+    }
+
+    Deployment_Node(prod_operations_ns, "Namespace: operations", "Kubernetes Namespace") {
+      Container(prod_backup_job, "Backup CronJob", "Kubernetes CronJob", "По расписанию создаёт резервные копии PostgreSQL и медиафайлов и передаёт их во внешнее Backup Storage.")
+    }
+
+    Deployment_Node(prod_observability_ns, "Namespace: observability", "Kubernetes Namespace") {
+      Container(prod_alloy, "Grafana Alloy", "DaemonSet", "Собирает метрики и логи приложений и инфраструктуры на Worker Nodes.")
+      Container(prometheus, "Prometheus", "Prometheus", "Сбор и хранение метрик приложения и инфраструктуры.")
+      Container(loki, "Loki", "Loki", "Централизованное хранение логов.")
+      Container(grafana, "Grafana", "Grafana", "Дашборды для анализа метрик и логов.")
+      Container(alertmanager, "Alertmanager", "Alertmanager", "Обработка и маршрутизация технических уведомлений.")
+    }
+  }
+
+  Deployment_Node(prod_data, "Production Data Services", "Managed Data Services", "Сервисы данных вынесены за пределы прикладного Namespace.") {
+    Deployment_Node(prod_pg_cluster, "PostgreSQL HA Cluster", "Managed PostgreSQL", "Основная база данных с репликацией и настроенным механизмом переключения при отказе.") {
+      ContainerDb(pg_primary, "PostgreSQL Primary", "PostgreSQL", "Основной узел для чтения и записи.")
+      ContainerDb(pg_standby, "PostgreSQL Standby", "PostgreSQL", "Резервная реплика для восстановления работы при отказе Primary.")
+    }
+
+    Deployment_Node(prod_redis_cluster, "Redis Cluster", "Redis + Sentinel", "Кэширование и хранение временных данных. Sentinel контролирует состояние узлов.") {
+      Deployment_Node(prod_redis_data, "Redis Data Nodes", "Redis") {
+        ContainerDb(redis_primary, "Redis Primary", "Redis", "Основной узел для записи и чтения.")
+        ContainerDb(redis_replica, "Redis Replica", "Redis", "Реплика для отказоустойчивости и чтения.")
+      }
+
+      Deployment_Node(prod_redis_sentinel, "Redis Sentinel", "Redis Sentinel") {
+        Container(sentinel_1, "Redis Sentinel 1", "Redis Sentinel", "Участник кворума Sentinel.")
+        Container(sentinel_2, "Redis Sentinel 2", "Redis Sentinel", "Участник кворума Sentinel.")
+        Container(sentinel_3, "Redis Sentinel 3", "Redis Sentinel", "Участник кворума Sentinel.")
+      }
+    }
+
+    Deployment_Node(prod_rabbit_cluster, "RabbitMQ Cluster", "RabbitMQ — 3 nodes", "Кластер брокера сообщений. Для критичных очередей используются durable quorum queues.") {
+      ContainerQueue(rabbit_1, "RabbitMQ Node 1", "AMQP / AMQPS", "Узел брокера сообщений.")
+      ContainerQueue(rabbit_2, "RabbitMQ Node 2", "AMQP / AMQPS", "Узел брокера сообщений.")
+      ContainerQueue(rabbit_3, "RabbitMQ Node 3", "AMQP / AMQPS", "Узел брокера сообщений.")
+    }
+  }
+
+  Deployment_Node(stage_cluster, "Staging Kubernetes Cluster", "Managed Kubernetes", "Изолированное тестовое окружение. Используется для проверки сборок, интеграций и регрессионного тестирования перед Production-релизом.") {
+    Deployment_Node(stage_ingress_ns, "Namespace: ingress", "Kubernetes Namespace") {
+      Container(stage_ingress, "NGINX Ingress Controller", "NGINX Ingress", "TLS termination и маршрутизация тестового трафика.")
+    }
+
+    Deployment_Node(stage_app_ns, "Namespace: application", "Kubernetes Namespace", "Тестовые версии приложений. Используются отдельные конфигурации и секреты.") {
+      Container(stage_web, "Web App", "Next.js — 1 replica", "Тестовая версия публичного интерфейса.")
+      Container(stage_admin, "Admin Panel", "Next.js — 1 replica", "Тестовая версия панели администратора.")
+      Container(stage_hotel, "Hotel Panel", "Next.js — 1 replica", "Тестовая версия панели отеля.")
+      Container(stage_partner, "Partner Panel", "Next.js — 1 replica", "Тестовая версия панели партнёра.")
+      Container(stage_backend, "Backend API", "NestJS — модульный монолит — 1 replica", "Тестовая сборка Backend-приложения с теми же бизнес-модулями, что и в Production.")
+    }
+
+    Deployment_Node(stage_operations_ns, "Namespace: operations", "Kubernetes Namespace") {
+      Container(stage_backup_job, "Staging Backup CronJob", "Kubernetes CronJob", "Создаёт резервные копии тестовой базы и файлов в отдельном staging-префиксе Backup Storage.")
+    }
+
+    Deployment_Node(stage_observability_ns, "Namespace: observability-agent", "Kubernetes Namespace") {
+      Container(stage_alloy, "Grafana Alloy", "DaemonSet", "Собирает метрики и логи Staging и передаёт их в централизованный мониторинг.")
+    }
+  }
+
+  Deployment_Node(stage_data, "Staging Data Services", "Test Data Services", "Изолированные тестовые экземпляры. Не используют Production-базы и Production-секреты.") {
+    ContainerDb(stage_postgresql, "Staging PostgreSQL", "PostgreSQL", "Отдельная тестовая база данных.")
+    ContainerDb(stage_redis, "Staging Redis", "Redis", "Кэш и временные данные Staging.")
+    ContainerQueue(stage_rabbitmq, "Staging RabbitMQ", "RabbitMQ", "Тестовый брокер сообщений.")
+  }
+
+
+  Deployment_Node(object_storage, "Object Storage", "MinIO / S3-compatible storage", "Объектное хранилище. Для Production и Staging используются отдельные buckets. Для MinIO при самостоятельном развёртывании настраивается отказоустойчивая распределённая топология.") {
+    ContainerDb(prod_media_bucket, "Production Media Bucket", "S3 API", "Фотографии отелей, номеров и другие файлы Production.")
+    ContainerDb(stage_media_bucket, "Staging Media Bucket", "S3 API", "Изолированные тестовые медиафайлы Staging.")
+  }
+}
+
+Rel(guest, prod_lb, "HTTPS")
+Rel(registered_user, prod_lb, "HTTPS")
+Rel(hotel_staff, prod_lb, "HTTPS")
+Rel(partner, prod_lb, "HTTPS")
+Rel(admin, prod_lb, "HTTPS")
+
+Rel(prod_lb, prod_ingress, "HTTPS")
+Rel(prod_ingress, prod_web, "Маршрутизация публичного интерфейса")
+Rel(prod_ingress, prod_admin, "Маршрутизация панели администратора")
+Rel(prod_ingress, prod_hotel, "Маршрутизация панели отеля")
+Rel(prod_ingress, prod_partner, "Маршрутизация панели партнёра")
+Rel(prod_ingress, prod_backend, "/api, REST API")
+
+Rel(prod_web, prod_backend, "REST API / HTTPS")
+Rel(prod_admin, prod_backend, "REST API / HTTPS")
+Rel(prod_hotel, prod_backend, "REST API / HTTPS")
+Rel(prod_partner, prod_backend, "REST API / HTTPS")
+
+Rel(prod_backend, prod_pg_cluster, "Чтение и запись данных", "SQL / TLS")
+Rel(pg_primary, pg_standby, "Streaming replication", "PostgreSQL replication")
+
+Rel(prod_backend, prod_redis_cluster, "Кэширование и временные данные", "Redis Protocol / TLS")
+Rel(redis_primary, redis_replica, "Репликация данных")
+
+Rel(sentinel_1, prod_redis_cluster, "Мониторинг состояния Redis")
+Rel(sentinel_2, prod_redis_cluster, "Мониторинг состояния Redis")
+Rel(sentinel_3, prod_redis_cluster, "Мониторинг состояния Redis")
+
+Rel(prod_backend, prod_rabbit_cluster, "Публикация и получение событий", "AMQPS")
+Rel(rabbit_1, rabbit_2, "Кластерное взаимодействие")
+Rel(rabbit_2, rabbit_3, "Кластерное взаимодействие")
+Rel(rabbit_3, rabbit_1, "Кластерное взаимодействие")
+
+Rel(prod_backend, prod_media_bucket, "Загрузка и получение медиафайлов", "S3 API / HTTPS")
+
+Rel(prod_backend, pms_crm, "Импорт данных отелей, номеров, тарифов и доступности; отправка бронирований", "HTTPS API")
+Rel(pms_crm, prod_backend, "Уведомления об изменениях данных", "Webhooks / HTTPS")
+
+Rel(prod_backend, payment_provider, "Создание и проверка платежей", "Production API / HTTPS")
+Rel(payment_provider, prod_backend, "Уведомления о статусе платежей", "Webhooks / HTTPS")
+
+Rel(prod_backend, email_provider, "Отправка транзакционных писем", "HTTPS API")
+Rel(prod_backend, sms_provider, "Отправка SMS-уведомлений", "HTTPS API")
+
+Rel(prod_web, oauth_provider, "Перенаправление пользователя для OAuth/OIDC")
+Rel(prod_backend, oauth_provider, "Обмен authorization code и получение данных пользователя", "OAuth 2.0 / OIDC")
+
+Rel(prod_web, map_provider, "Отображение карты и расположения отеля", "JavaScript API / iframe")
+
+Rel(prod_backend, ai_service, "Получение рекомендаций по отелям и номерам", "HTTPS API")
+
+Rel(qa, stage_lb, "Доступ для тестирования", "HTTPS")
+Rel(developer, stage_lb, "Проверка тестовой сборки", "HTTPS")
+
+Rel(stage_lb, stage_ingress, "HTTPS")
+Rel(stage_ingress, stage_web, "Маршрутизация публичного интерфейса")
+Rel(stage_ingress, stage_admin, "Маршрутизация панели администратора")
+Rel(stage_ingress, stage_hotel, "Маршрутизация панели отеля")
+Rel(stage_ingress, stage_partner, "Маршрутизация панели партнёра")
+Rel(stage_ingress, stage_backend, "/api, REST API")
+
+Rel(stage_web, stage_backend, "REST API / HTTPS")
+Rel(stage_admin, stage_backend, "REST API / HTTPS")
+Rel(stage_hotel, stage_backend, "REST API / HTTPS")
+Rel(stage_partner, stage_backend, "REST API / HTTPS")
+
+Rel(stage_backend, stage_postgresql, "Чтение и запись тестовых данных", "SQL / TLS")
+Rel(stage_backend, stage_redis, "Кэширование тестовых данных", "Redis Protocol")
+Rel(stage_backend, stage_rabbitmq, "Тестовые события", "AMQP")
+Rel(stage_backend, stage_media_bucket, "Загрузка и получение тестовых файлов", "S3 API / HTTPS")
+
+Rel(stage_backend, pms_crm, "Тестовая синхронизация отелей и бронирований", "Sandbox API / Test tenant")
+Rel(pms_crm, stage_backend, "Тестовые уведомления об изменениях", "Test Webhooks")
+
+Rel(stage_backend, payment_provider, "Проверка платёжных сценариев", "Sandbox API")
+Rel(payment_provider, stage_backend, "Тестовые уведомления о статусе платежа", "Sandbox Webhooks")
+
+Rel(stage_backend, email_provider, "Проверка отправки тестовых писем", "Test API Key")
+Rel(stage_backend, sms_provider, "Проверка отправки тестовых SMS", "Test Mode / Mock")
+
+Rel(stage_web, oauth_provider, "Проверка OAuth/OIDC авторизации", "Test Client")
+Rel(stage_backend, oauth_provider, "Тестовый обмен authorization code", "OAuth 2.0 / OIDC")
+
+Rel(stage_web, map_provider, "Проверка отображения карт", "JavaScript API / iframe")
+
+Rel(stage_backend, ai_service, "Проверка формирования рекомендаций", "Test API / Mock")
+
+Rel(prod_backup_job, prod_pg_cluster, "Создание резервных копий БД и WAL", "PostgreSQL Backup")
+Rel(prod_backup_job, prod_media_bucket, "Чтение медиафайлов для резервного копирования", "S3 API")
+Rel(prod_backup_job, backup_storage, "Загрузка Production-бэкапов", "S3 API / HTTPS")
+
+Rel(stage_backup_job, stage_postgresql, "Создание тестовых резервных копий", "PostgreSQL Backup")
+Rel(stage_backup_job, stage_media_bucket, "Чтение тестовых медиафайлов", "S3 API")
+Rel(stage_backup_job, backup_storage, "Загрузка Staging-бэкапов в отдельный префикс", "S3 API / HTTPS")
+
+Rel(prod_alloy, prod_ingress, "Сбор метрик и логов", "Metrics / Logs")
+Rel(prod_alloy, prod_app_ns, "Сбор метрик и логов приложений", "Metrics / Logs")
+Rel(prod_alloy, prod_pg_cluster, "Сбор метрик PostgreSQL", "Exporter / Metrics")
+Rel(prod_alloy, prod_redis_cluster, "Сбор метрик Redis", "Exporter / Metrics")
+Rel(prod_alloy, prod_rabbit_cluster, "Сбор метрик RabbitMQ", "Exporter / Metrics")
+
+Rel(prod_alloy, prometheus, "Передача метрик", "Remote Write / HTTP")
+Rel(prod_alloy, loki, "Передача логов", "HTTP / gRPC")
+
+Rel(stage_alloy, stage_app_ns, "Сбор метрик и логов Staging", "Metrics / Logs")
+Rel(stage_alloy, stage_data, "Сбор метрик тестовых сервисов", "Metrics / Logs")
+Rel(stage_alloy, prometheus, "Передача метрик с меткой environment=staging", "Remote Write / HTTP")
+Rel(stage_alloy, loki, "Передача логов с меткой environment=staging", "HTTP / gRPC")
+
+Rel(prometheus, alertmanager, "Передача сработавших правил алертинга")
+Rel(grafana, prometheus, "Визуализация метрик", "HTTP")
+Rel(grafana, loki, "Визуализация логов", "HTTP")
+Rel(alertmanager, alert_channel, "Отправка технических оповещений", "Telegram / Email")
+
+Rel(sysadmin, grafana, "Контроль инфраструктуры и просмотр дашбордов")
+Rel(devops, grafana, "Контроль состояния приложений и релизов")
+
+Rel(developer, git_repo, "Коммиты, ветки и Pull Request", "Git")
+Rel(git_repo, cicd, "Запуск CI-пайплайна", "Webhook")
+
+Rel(cicd, git_repo, "Получение исходного кода", "Git")
+Rel(cicd, container_registry, "Сборка, тестирование и публикация версионированных образов", "Docker / OCI")
+
+Rel(cicd, stage_cluster, "Автоматический деплой новой сборки в Staging", "Helm / Kubernetes API")
+Rel(stage_cluster, container_registry, "Загрузка тестовых образов", "OCI Registry")
+
+Rel(qa, stage_ingress, "Функциональное, интеграционное и регрессионное тестирование")
+Rel(qa, release_manager, "Передача результатов тестирования и рекомендации к релизу")
+
+Rel(devops, cicd, "Настройка и сопровождение пайплайнов")
+Rel(devops, stage_cluster, "Поддержка тестового окружения")
+Rel(devops, prod_cluster, "Поддержка Production-инфраструктуры")
+
+Rel(release_manager, cicd, "Подтверждение Production-релиза или инициирование отката")
+
+Rel(cicd, prod_cluster, "Production-деплой после согласования; Rolling Update; rollback при необходимости", "Helm / Kubernetes API")
+Rel(prod_cluster, container_registry, "Загрузка утверждённых Production-образов", "OCI Registry")
+
+Rel(sysadmin, prod_cluster, "Контроль узлов, доступности инфраструктуры и инцидентов")
+Rel(sysadmin, backup_storage, "Контроль резервных копий и восстановления")
 
 @enduml
