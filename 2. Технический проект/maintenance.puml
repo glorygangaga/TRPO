@@ -1,0 +1,10 @@
+@startuml C4 Maintenance - Hotel Booking Platform
+
+!include <C4/C4_Deployment>
+
+title "C4 Maintenance - Hotel Booking Platform"
+
+LAYOUT_LEFT_RIGHT()
+LAYOUT_WITH_LEGEND()
+
+@enduml
