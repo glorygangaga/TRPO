@@ -1,0 +1,531 @@
+@startuml Sequence Diagram
+
+title Выбор отеля и номера
+
+autonumber
+autoactivate off
+
+actor "Пользователь" as User
+participant "Веб-интерфейс \n(Next.js)" as Web
+participant "API Gateway \n(Ingress Controller / Nginx)" as Gateway
+participant "Backend \n (NestJS)" as Backend
+database "Redis" as Redis
+database "PostgreSQL" as DB
+participant "AI-сервис\nрекомендаций" as AI
+participant "Хранилище файлов \n (MinIO / S3)" as Files
+participant "Сервис с онлайн картой \n (Yandex, Google Iframe)" as Maps
+
+activate User
+
+== 1. Открытие главной страницы ==
+
+User -> Web: Открыть главную страницу
+activate Web
+
+Web -> Gateway: Запросить каталог отелей
+activate Gateway
+
+Gateway -> Backend: Передать запрос на получение каталога
+activate Backend
+
+Backend -> Redis: Проверить кэш главной страницы
+activate Redis
+Redis --> Backend: Результат проверки
+deactivate Redis
+
+alt Данные найдены в кэше
+    Backend -> Redis: Получить данные главной страницы
+    activate Redis
+    Redis --> Backend: Данные главной страницы
+    deactivate Redis
+else Данные отсутствуют в кэше
+    Backend -> DB: Получить данные главной страницы из БД
+    activate DB
+    DB --> Backend: Данные главной страницы
+    deactivate DB
+
+    Backend -> Redis: Сохранить данные в кэше
+    activate Redis
+    Redis --> Backend: Подтверждение сохранения
+    deactivate Redis
+end
+
+Backend --> Gateway: Данные главной страницы
+deactivate Backend
+
+Gateway --> Web: Ответ с данными главнойстраницы
+deactivate Gateway
+
+Web --> User: Отобразить главную страницу
+deactivate Web
+
+== 2. Просмотр рекомендаций ==
+
+User -> Web: Просмотреть рекомендации
+activate Web
+
+Web -> Gateway: Запросить рекомендации
+activate Gateway
+
+Gateway -> Backend: Передать запрос на получение рекомендаций
+activate Backend
+
+Backend -> Redis: Проверить кэш рекомендаций
+activate Redis
+Redis --> Backend: Результат проверки
+deactivate Redis
+
+alt Рекомендации найдены в кэше
+    Backend -> Redis: Получить рекомендации
+    activate Redis
+    Redis --> Backend: Данные рекомендаций
+    deactivate Redis
+else Рекомендации отсутствуют в кэше
+    Backend -> AI: Запросить рекомендации AI-сервиса
+    activate AI
+    AI --> Backend: Данные рекомендованных отелей
+    deactivate AI
+
+    Backend -> Redis: Сохранить рекомендации в кэше
+    activate Redis
+    Redis --> Backend: Подтверждение сохранения
+    deactivate Redis
+end
+
+Backend --> Gateway: Данные рекомендаций
+deactivate Backend
+
+Gateway --> Web: Ответ с рекомендациями
+deactivate Gateway
+
+Web --> User: Отобразить рекомендации
+deactivate Web
+
+== 3. Просмотр акций и предложений партнёров ==
+User -> Web: Открыть предложения партнёров
+activate Web
+
+Web -> Gateway: Запросить акции/предложения
+activate Gateway
+
+Gateway -> Backend: Передать запрос на получение акций/предложений
+activate Backend
+
+Backend -> DB: Получить актуальные предложения
+activate DB
+DB --> Backend: Список предложений
+deactivate DB
+
+Backend --> Gateway: Данные предложений
+deactivate Backend
+
+Gateway --> Web: Ответ с предложениями
+deactivate Gateway
+
+Web --> User: Отобразить предложения
+deactivate Web
+
+== 4. Просмотр каталога отелей ==
+
+User -> Web: Открыть каталог отелей
+activate Web
+
+Web -> Gateway: Запросить каталог отелей
+activate Gateway
+
+Gateway -> Backend: Передать запрос на получение каталога отелей
+activate Backend
+
+Backend -> Redis: Проверить кэш каталога
+activate Redis
+Redis --> Backend: Результат проверки
+deactivate Redis
+
+alt Каталог найден в кэше
+    Backend -> Redis: Получить каталог отелей
+    activate Redis
+    Redis --> Backend: данные каталога отелей
+    deactivate Redis
+else Каталог отсутствует в кэше
+    Backend -> DB: Получить список доступных отелей
+    activate DB
+    DB --> Backend: Данные каталога отелей
+    deactivate DB
+
+    Backend -> Redis: Сохранить каталог в кэше
+    activate Redis
+    Redis --> Backend: Подтверждение сохранения
+    deactivate Redis
+end
+
+Backend --> Gateway: Данные каталога
+deactivate Backend
+
+Gateway --> Web: Ответ с каталогом отелей
+deactivate Gateway
+
+Web --> User: Отобразить каталог отелей
+deactivate Web
+
+opt Просмотр недавно просмотренных отелей
+    User -> Web: Открыть недавно просмотренные
+    activate Web
+
+    Web -> Gateway: Запросить историю недавно просмотренных
+    activate Gateway
+
+    Gateway -> Backend: Передать запрос на получение истории недавно просмотренных
+    activate Backend
+
+    Backend -> DB: Получить историю просмотров
+    activate DB
+    DB --> Backend: Данные недавно просмотренных отелей
+    deactivate DB
+
+    Backend --> Gateway: Данные истории недавно просмотренных
+    deactivate Backend
+
+    Gateway --> Web: Ответ с историей недавно просмотренных
+    deactivate Gateway
+
+    Web --> User: Отобразить недавно просмотренные отели
+    deactivate Web
+end
+
+== 5. Поиск и фильтрация отелей ==
+
+User -> Web: Ввести параметры фильтрации поиска; \n Нажать "Найти отель"
+activate Web
+
+Web -> Gateway: Запрос на получение отелей с указанными параметрами
+activate Gateway
+
+Gateway -> Backend: Передать параметры поиска
+activate Backend
+
+Backend -> Backend: Проверить корректность параметров
+
+Backend -> Redis: Проверить кэш результатов поиска
+activate Redis
+
+Redis --> Backend: Результат проверки
+deactivate Redis
+
+alt Результаты найдены в кэше
+    Backend -> Redis: Получить результаты поиска
+    activate Redis
+
+    Redis --> Backend: Список подходящих отелей
+    deactivate Redis
+
+else Результаты отсутствуют в кэше
+    Backend -> DB: Найти отели по заданным параметрам
+    activate DB
+
+    DB --> Backend: Список подходящих отелей
+    deactivate DB
+
+    Backend -> Redis: Сохранить результаты поиска
+    activate Redis
+
+    Redis --> Backend: Подтверждение сохранения
+    deactivate Redis
+end
+
+    Backend --> Gateway: Результаты поиска
+    deactivate Backend
+
+    Gateway --> Web: Ответ со списком подходящих отелей
+    deactivate Gateway
+
+    Web --> User: Отобразить результаты поиска с фильтрами
+    deactivate Web
+
+== 6. Выбор отеля и просмотр информации ==
+
+User -> Web: Выбрать отель из списка
+activate Web
+
+Web -> Gateway: Запрос данных о выбранном отеле
+activate Gateway
+
+Gateway -> Backend: Передать запрос о данных отеля
+activate Backend
+
+Backend -> DB: Получить данные об отеле
+activate DB
+DB --> Backend: Описание, адрес, рейтинг, услуги и отзывы
+deactivate DB
+
+Backend -> Files: Получить ссылки на фотографии отеля
+activate Files
+
+Files --> Backend: Ссылки на изображения
+deactivate Files
+
+Backend --> Gateway: Результат сведений об отеле
+deactivate Backend
+
+Gateway --> Web: Данные об отеле
+deactivate Gateway
+
+Web --> User: Отобразить страницу отеля с его данными
+
+opt Просмотр фотографий
+
+    Web -> Files: Загрузить изображения
+    activate Files
+
+    Files --> Web: Вернуть изображения отеля
+    deactivate Files
+    Web --> User: Показать фотографии отеля
+end
+
+opt Просмотр отзывов
+
+    Web -> Gateway: Запрос на получение отзывов
+    activate Gateway
+
+    Gateway -> Backend: Передать запрос на получение отзывов
+    activate Backend
+
+    Backend -> DB: Получить отзывы
+    activate DB
+    DB --> Backend: Получение отзывов
+    deactivate DB
+
+    Backend --> Gateway: Данные отзывов
+    deactivate Backend
+
+    Gateway --> Web: Ответ с отзывами
+    deactivate Gateway
+
+    Web --> User: Отобразить отзывы
+end
+
+opt Просмотр расположения отеля на карте
+
+    Web -> Maps: Запросить карту и расположение
+    activate Maps
+
+    Maps --> Web: Карта и координаты отеля
+    deactivate Maps
+
+    Web --> User: Отобразить карту с расположением отеля
+    deactivate Web
+end
+
+== 7. Просмотр доступных номеров ==
+
+User -> Web: Просмотр доступных номеров
+activate Web
+
+Web -> Gateway: Запрос на получение доступных номеров
+activate Gateway
+
+Gateway -> Backend: Передать запрос на получение доступных номеров
+activate Backend
+
+Backend -> Backend: Проверить параметры размещения
+
+Backend -> DB: Получить сведения о номерах и доступности на даты
+activate DB
+
+DB --> Backend: Получение сведений о номерах и доступности
+deactivate DB
+
+alt Доступные номера найдены
+    Backend --> Gateway: Данные доступных номеров
+    deactivate Backend
+
+    Gateway --> Web: Данные доступных номеров
+    deactivate Gateway
+
+    Web --> User: Отобразить список номеров
+
+else Доступных номеров нет
+    Backend --> Gateway: Пустой список номеров
+    deactivate Backend
+
+    Gateway --> Web: Нет доступных вариантов
+    deactivate Gateway
+
+    Web --> User: Сообщить об отсутствии номеров
+    deactivate Web
+end
+
+== 8. Фильтрация номеров ==
+User -> Web: Выбрать параметры фильтрации номеров
+activate Web
+
+Web -> Gateway: Запрос на получение номеров с фильтрами
+activate Gateway
+
+Gateway -> Backend: Передать параметры фильтрации
+activate Backend
+
+Backend -> DB: Получить номера по заданным фильтрам
+activate DB
+
+DB --> Backend: Отфильтрованный список номеров
+deactivate DB
+
+Backend --> Gateway: Результаты фильтрации
+deactivate Backend
+
+Gateway --> Web: Отфильтрованные номера
+deactivate Gateway
+
+Web --> User: Отобразить отфильтрованные номера
+deactivate Web
+
+== 9. Просмотр информации о номере ==
+
+User -> Web: Выбрать номер для просмотра
+activate Web
+
+Web -> Gateway: Запром на получение данных о номере
+activate Gateway
+
+Gateway -> Backend: Передать запрос на  получение информации о номере
+activate Backend
+
+Backend -> DB: Получить данные номера
+activate DB
+DB --> Backend: Данные номера
+deactivate DB
+
+Backend -> Files: Получить фотографии номера
+activate Files
+Files --> Backend: Ссылки на фотографии
+deactivate Files
+
+Backend --> Gateway: Данные номера
+deactivate Backend
+
+Gateway --> Web: Данные номера
+deactivate Gateway
+
+Web --> User: Отобразить данные номера
+
+opt Просмотр фотографий номера
+
+    Web -> Files: Загрузить изображения номера
+    activate Files
+
+    Files --> Web: Фотографии номера
+    deactivate Files
+
+    Web --> User: Отобразить фотографии
+end
+
+opt Просмотр отзывов
+
+    Web -> Gateway: Запрос на получение отзывов
+    activate Gateway
+
+    Gateway -> Backend: Передать запрос на получение отзывов
+    activate Backend
+
+    Backend -> DB: Получить отзывы
+    activate DB
+    DB --> Backend: Получение отзывов
+    deactivate DB
+
+    Backend --> Gateway: Данные отзывов
+    deactivate Backend
+
+    Gateway --> Web: Ответ с отзывами
+    deactivate Gateway
+
+    Web --> User: Отобразить отзывы
+    deactivate Web
+end
+== 10. Выбрать номер к бронированию ==
+
+User -> Web: Выбрать номер
+activate Web
+
+Web -> Gateway: Запрос на проверку номера
+activate Gateway
+
+Gateway -> Backend: Передать запрос о выбранном номере
+activate Backend
+
+Backend -> DB: Повторно проверить доступность номера
+activate DB
+DB --> Backend: Результат проверки
+deactivate DB
+
+alt Номер доступен
+    Backend --> Gateway: Подтверждение выбора номера
+    deactivate Backend
+
+    Gateway --> Web: Номер доступен
+    deactivate Gateway
+
+    Web --> User: Подтвердить выбор номера
+
+else Номер больше недоступен
+    Backend --> Gateway: Номер недоступен
+    deactivate Backend
+
+    Gateway --> Web: Сообщение о недоступности
+    deactivate Gateway
+
+    Web --> User: Отобразить сообщение о недоступности
+end
+
+deactivate Web
+
+== 11. Выбор дополнительных услуг ==
+
+opt Выбор дополнительных услуг
+    User -> Web: Просмотр дополнительных услуг
+    activate Web
+
+    Web -> Gateway: Запрос сведений о доп услугах
+    activate Gateway
+
+    Gateway -> Backend: Запрос доп услуг
+    activate Backend
+
+    Backend -> DB: Получить доп услуги отеля
+    activate DB
+    DB --> Backend: Список доп услуг
+    deactivate DB
+
+    Backend --> Gateway: Данные доп услуг
+    deactivate Backend
+
+    Gateway --> Web: Ответ со списком услуг
+    deactivate Gateway
+
+    Web --> User: Отобразить дополнительные услуги
+
+    User -> Web: Выбрать дополнительные услуги
+
+    Web -> Gateway: Передать услуги
+    activate Gateway
+
+    Gateway -> Backend: Передать услуги
+    activate Backend
+
+    Backend -> DB: Проверить доступность услуг
+    activate DB
+    DB --> Backend: Результат проверки
+    deactivate DB
+
+    Backend --> Gateway: Подтверждение выбора услуг
+    deactivate Backend
+
+    Gateway --> Web: Результат выбора
+    deactivate Gateway
+
+    Web --> User: Отобразить выбранные услуги
+    deactivate Web
+end
+
+deactivate User
+
+@enduml
